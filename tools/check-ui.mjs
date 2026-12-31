@@ -113,9 +113,11 @@ try {
     await q.goto(base, { waitUntil: 'commit' }); ok(`書体の${n}`, await q.waitForSelector('body.ready', { timeout: 9000 }).then(() => true, () => false)); q.close().catch(() => {});
   }
   // 各幅で画面が横にはみ出さないこと
-  for (const w of [320, 390, 768, 861, 1024, 1280, 1920]) {
-    await p.setViewportSize({ width: w, height: 800 }); await p.waitForTimeout(120);
+  for (const w of [320, 360, 390, 768, 861, 1024, 1280, 1920]) {
+    await p.setViewportSize({ width: w, height: 800 }); await p.waitForTimeout(700); // 移動の動きが終わるまで待つ
     const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); ok(`幅${w}`, over <= 0, `${over}px`);
+    const cut = await p.evaluate(() => { const r = document.querySelector('.stage').getBoundingClientRect(); return [...document.querySelectorAll('.stage button')].filter((e) => e.offsetParent && (e.getBoundingClientRect().right > r.right || e.getBoundingClientRect().left < r.left)).map((e) => e.id || e.ariaLabel); });
+    ok(`操作ボタンが枠内 幅${w}`, !cut.length, cut.join());
   }
 } catch (e) { ng.push('中断 ' + e.message.split('\n').slice(0, 4).join(' ')); }
 await browser.close(); own?.server.close();
