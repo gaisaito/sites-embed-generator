@@ -1,6 +1,6 @@
 // 設定パネルの部品。モジュールの定義（fields）から自動で組み立てる
-import { ms, pickFont, loadFace } from './dialogs.js';
-import { esc, fontInfo, nearestWeight, isHex } from './embed.js';
+import { ms } from './dialogs.js';
+import { esc, isHex } from './embed.js';
 
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const wrap = (...kids) => el('div', { className: 'fd' }, ...kids);
@@ -84,28 +84,10 @@ export function field(f, obj, ctx) {
       s.addEventListener('change', () => set(s.value));
       return wrap(s);
     }
-    case 'font': return fontField(f, obj, ctx, set);
     case 'color': return colorField(f, obj, set);
     case 'list': return listField(f, obj, ctx);
   }
   return wrap();
-}
-
-function fontField(f, obj, ctx, set) {
-  const b = el('button', { type: 'button', className: 'pick' });
-  const note = el('p', { className: 'hint warn' });
-  const show = () => {
-    const name = obj[f.key], info = fontInfo(name), text = ctx.sample();
-    const jpText = /[\u3040-\u30FF\u4E00-\u9FFF]/.test(text);
-    const s = jpText && info && !info.jp ? name : text;
-    b.innerHTML = `<md-ripple></md-ripple><span class="smp">${esc(s)}<span class="nm">${esc(name)}</span></span>${ms('chevron_right')}`;
-    loadFace(name, s).then(() => { b.querySelector('.smp').firstChild && (b.querySelector('.smp').style.fontFamily = `"${name}",sans-serif`); });
-    note.hidden = !(jpText && info && !info.jp);
-    note.innerHTML = `${ms('info')}この書体に日本語はありません`;
-  };
-  b.onclick = () => pickFont({ fonts: ctx.fonts, current: obj[f.key], sample: ctx.sample(), onPick: (n) => { set(n); if (f.key === 'font') { obj.weight = nearestWeight(n, obj.weight); ctx.rebuild(); } else show(); } });
-  show();
-  return wrap(label(f.label), b, note);
 }
 
 function colorField(f, obj, set) {

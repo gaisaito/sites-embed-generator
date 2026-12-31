@@ -7,7 +7,5 @@ import '@material/web/slider/slider.js';
 import '@material/web/switch/switch.js';
 import '@material/web/ripple/ripple.js';
 import '@material/web/focus/md-focus-ring.js';
-// Material Color Utilities：Google公式の配色計算
-export { Hct, MaterialDynamicColors, SchemeTonalSpot, argbFromHex, hexFromArgb } from '@material/material-color-utilities';
 // QRコードの計算
 export { default as qrcode } from 'qrcode-generator';

@@ -60,7 +60,7 @@ async function data() {
   const raw = await (await fetch('https://fonts.google.com/metadata/fonts')).text();
   const list = JSON.parse(raw.replace(/^\)\]\}'/, '')).familyMetadataList;
   const cat = { 'Sans Serif': 's', Serif: 'r', Display: 'd', Handwriting: 'h', Monospace: 'm' };
-  // [書体名, 分類, 太さ, 日本語対応, 調整できる軸]
+  // [書体名, 分類, 太さ, 日本語対応, 調整できる軸, 斜体の字形]
   const fonts = list
     .filter((f) => !f.family.startsWith('Material ') && !/Emoji|Barcode/.test(f.family))
     .filter((f) => f.subsets.includes('latin') || f.subsets.includes('japanese'))
@@ -70,7 +70,10 @@ async function data() {
       const axes = Object.fromEntries(f.axes.filter((a) => ['wdth', 'ROND', 'slnt'].includes(a.tag))
         .map((a) => [a.tag, [a.min, a.max, a.defaultValue]]));
       const row = [f.family, cat[f.category], weights, f.subsets.includes('japanese') ? 1 : 0];
-      if (Object.keys(axes).length) row.push(axes);
+      // 斜体用の字形が、すべての太さにそろっているか
+      const ital = weights.every((w) => f.fonts[`${w}i`]);
+      if (Object.keys(axes).length || ital) row.push(Object.keys(axes).length ? axes : 0);
+      if (ital) row.push(1);
       return row;
     });
   await writeFile('data/fonts.json', JSON.stringify(fonts));

@@ -19,6 +19,7 @@ try {
     for (const id in modules) {
       const add = (name, change) => { const c = e.defaultsOf(id); change(c); out.push({ name: `${id} ${name}`, html: e.compose(id, c).html }); };
       for (const [k, vs] of Object.entries(common)) for (const v of vs) add(`${k}=${v}`, (c) => { c[k] = v; });
+      for (const font of ['Zen Kaku Gothic New', 'Roboto']) add('斜体と下線 ' + font, (c) => Object.assign(c, { font, italic: true, underline: true }));
       add('軸', (c) => Object.assign(c, { font: 'Google Sans Flex', wdth: 130, ROND: 100, slnt: -8, weight: 900 }));
       for (const f of modules[id].fields) {
         const vals = f.options ? f.options.map((o) => o[0]) : f.type === 'switch' ? [true, false] : f.type === 'range' ? [f.min, f.max] : ['text', 'area', 'url', 'datetime'].includes(f.type) ? ['', bad, 'あ'.repeat(120), 'W'.repeat(120)] : [];

@@ -1,10 +1,11 @@
 // 画面全体の動きをまとめる
 import { groups, modules } from './modules/index.js';
-import { compose, defaultsOf, sanitize, setFonts, fontInfo, nearestWeight, safeUrl, esc, contrast, isHex } from './embed.js';
+import { compose, defaultsOf, sanitize, setFonts, safeUrl, esc, contrast, isHex } from './embed.js';
 import { applyTheme } from './theme.js';
 import { clip, shapeNames } from './shapes.js';
 import { createPreview, WIDTHS } from './preview.js';
 import { field, choice } from './controls.js';
+import { createToolbar, toolbarIcons } from './toolbar.js';
 import { ms, openDialog, loadIcons } from './dialogs.js';
 
 const $ = (s) => document.querySelector(s);
@@ -19,7 +20,7 @@ const saved = store.get('work2') ?? {};
 const work = {};
 for (const id in modules) work[id] = sanitize(id, saved[id]);
 let id = Object.hasOwn(modules, store.get('current')) ? store.get('current') : 'heading';
-let tab = 'main', device = innerWidth < 861 ? 'sp' : 'pc', fonts = [], opened = new Set(), html = '', preview, page = '#ffffff';
+let device = innerWidth < 861 ? 'sp' : 'pc', fonts = [], opened = new Set(), html = '', preview, bar, page = '#ffffff';
 const osDark = matchMedia('(prefers-color-scheme:dark)');
 let dark = store.get('theme')?.dark ?? osDark.matches;
 const cfg = () => work[id];
@@ -67,7 +68,7 @@ function checkColor() {
   b.textContent = better === '#ffffff' ? '文字色を白にする' : '文字色を黒にする';
   b.onclick = () => { c.color = better; buildPanel(0); change({ now: true }); };
 }
-// その設定を変えると、いまの内容で生成コードが変わるか。効かない設定は画面に出さない
+// その設定を変えると、いまの内容で生成コードが変わるか。効かない設定は押せなくする
 function works(key, tries = ['#123456']) {
   if (modules[id].without?.includes(key)) return false;
   const now = compose(id, cfg()).html;
@@ -90,7 +91,7 @@ function markList() {
   });
 }
 function select(next) {
-  id = next; opened = new Set(); tab = 'main';
+  id = next; opened = new Set();
   markList();
   $('#modName').innerHTML = [...modules[id].name].map((c, i) => `<span style="--i:${i}">${esc(c)}</span>`).join('');
   $('#modName').ariaLabel = modules[id].name;
@@ -98,60 +99,18 @@ function select(next) {
   change({ still: false, now: true });
 }
 
-// ---- 右：設定 ----
-const TABS = [['main', '内容'], ['type', '文字'], ['look', '見た目']];
-function common(t) {
-  const m = modules[id], c = cfg(), f = fontInfo(c.font), out = [];
-  if (t === 'type') {
-    out.push({ key: 'font', type: 'font', label: '書体' });
-    if (f?.weights.length > 1) out.push({ key: 'weight', type: 'range', label: '太さ', min: f.weights[0], max: f.weights.at(-1), step: 100, unit: '' });
-    if (f?.axes.wdth) out.push({ key: 'wdth', type: 'range', label: '字幅', min: Math.ceil(f.axes.wdth[0]), max: Math.floor(f.axes.wdth[1]), step: 1, unit: '%' });
-    if (f?.axes.ROND) out.push({ key: 'ROND', type: 'range', label: '丸み', min: f.axes.ROND[0], max: f.axes.ROND[1], step: 1, unit: '' });
-    if (f?.axes.slnt) out.push({ key: 'slnt', type: 'range', label: '傾き', min: f.axes.slnt[0], max: f.axes.slnt[1], step: 1, unit: '°' });
-  }
-  if (t === 'type2') out.push(
-    { key: 'tracking', type: 'range', label: '字間', min: -0.1, max: 0.5, step: 0.01, unit: 'em' },
-    { key: 'leading', type: 'range', label: '行間', min: 0.8, max: 3, step: 0.05, unit: '' });
-  if (t === 'look') {
-    out.push(
-      { key: 'accent', type: 'color', label: '強調色' },
-      { key: 'color', type: 'color', label: '文字色' },
-      { key: 'bg', type: 'color', label: '背景色', none: true },
-      { key: 'align', type: 'seg', label: '横の位置', options: [['left', '左'], ['center', '中央'], ['right', '右']] },
-      { key: 'valign', type: 'seg', label: '枠内での縦の位置', options: [['start', '上'], ['center', '中央'], ['end', '下']] },
-      { key: 'pad', type: 'range', label: '余白', min: 0, max: 80, step: 2, unit: 'px' },
-      { key: 'radius', type: 'range', label: '角の丸み', min: 0, max: 48, step: 1, unit: 'px' });
-    if (!m.moves) out.push({ key: 'enter', type: 'chips', motion: true, label: '登場の動き', options: [['none', 'なし'], ['fade', 'ふわっと'], ['rise', '下から'], ['zoom', '拡大']] });
-  }
-  const tries = { font: ['Lobster', 'Noto Sans JP'], align: ['center', 'left'], valign: ['center', 'start'], enter: ['fade', 'none'] };
-  return out.filter((x) => works(x.key, tries[x.key] ?? (x.type === 'range' ? [x.min, x.max] : undefined)));
-}
-const typeTab = () => common('type').length > 0 || modules[id].fields.some((f) => f.tab === 'type');
+// ---- 右：内容 ----
 function buildPanel(dir = 0) {
-  const box = $('#fields'), m = modules[id], c = cfg();
-  const own = m.fields.filter((f) => (f.tab ?? 'main') === tab);
-  const list = tab === 'type' ? [...common('type'), ...own, ...common('type2')] : [...own, ...common(tab)];
-  const at = box.scrollTop;
-  const ctx = {
-    fonts, opened, safeUrl, snack, rebuild: () => buildPanel(0),
-    sample: () => sampleText(),
-    change: (o) => {
-      if (o.key === 'weight') c.weight = nearestWeight(c.font, c.weight);
-      if (list.some((f) => f.when) || m.fields.some((f) => f.when)) refreshWhen();
-      change({ still: o.key !== 'enter' });
-    },
-  };
-  const shown = [];
+  const box = $('#fields'), c = cfg(), at = box.scrollTop, shown = [];
   const refreshWhen = () => shown.forEach(([f, n]) => { n.hidden = f.when ? !f.when(c) : false; });
-  box.replaceChildren(...list.map((f, i) => { const n = field(f, c, ctx); n.style.setProperty('--i', i); shown.push([f, n]); return n; }));
-  refreshWhen();
+  const ctx = {
+    opened, safeUrl, snack, rebuild: () => buildPanel(0),
+    change: () => { refreshWhen(); bar.sync(); change(); },
+  };
+  box.replaceChildren(...modules[id].fields.filter((f) => !f.tab).map((f, i) => { const n = field(f, c, ctx); n.style.setProperty('--i', i); shown.push([f, n]); return n; }));
+  refreshWhen(); bar.sync();
   box.classList.remove('enter');
   if (dir) { box.scrollTop = 0; box.style.setProperty('--dir', dir); void box.offsetWidth; box.classList.add('enter'); } else box.scrollTop = at;
-  const has = typeTab(), n = TABS.findIndex(([t]) => t === tab);
-  $('#tabs').style.setProperty('--n', has ? 3 : 2);
-  $('#tabs').style.setProperty('--k', has ? n : Math.min(n, 1));
-  [...$('#tabs').querySelectorAll('button')].forEach((b, i) => {
-    b.hidden = !has && b.dataset.t === 'type'; b.ariaSelected = i === n; b.tabIndex = i === n ? 0 : -1; });
 }
 // 書体の見本に使う、いま編集している言葉
 function sampleText() {
@@ -159,12 +118,10 @@ function sampleText() {
   const t = String(c.text || c.title || first || c.file || '春はあけぼの').replace(/[｜|《》*]/g, '').split('\n')[0];
   return [...t].slice(0, 14).join('') || '春はあけぼの';
 }
-function buildTabs() {
-  const t = $('#tabs');
-  t.innerHTML = `<span class="ti"></span>${TABS.map(([k, n]) => `<button role="tab" data-t="${k}">${n}</button>`).join('')}`;
-  const go = (k) => { const a = TABS.findIndex((x) => x[0] === tab), b = TABS.findIndex((x) => x[0] === k); if (a === b) return; tab = k; buildPanel(b > a ? 1 : -1); };
-  t.onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) go(b.dataset.t); };
-  t.onkeydown = (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; const on = TABS.filter((x) => x[0] !== 'type' || typeTab()), i = on.findIndex((x) => x[0] === tab), k = on[(i + d + on.length) % on.length][0]; go(k); t.querySelector(`[data-t=${k}]`).focus(); };
+// ツールバーは、広い画面ではプレビューの上、スマホでは入力欄の上に置く
+function placeBar() {
+  const tools = $('#tools'), home = innerWidth < 861 ? $('.panel') : $('.stage');
+  if (tools.parentNode !== home) (home === $('.panel') ? $('#fields') : $('#low')).before(tools);
 }
 
 // ---- 上：表示の切り替え ----
@@ -185,7 +142,7 @@ function buildTop() {
   $('#theme').onclick = (e) => {
     const r = e.currentTarget.getBoundingClientRect();
     root.style.setProperty('--cx', `${r.x + r.width / 2}px`); root.style.setProperty('--cy', `${r.y + r.height / 2}px`);
-    const turn = () => { dark = !dark; const [x, y] = ['--cx', '--cy'].map((v) => root.style.getPropertyValue(v)); theme(true); root.style.setProperty('--cx', x); root.style.setProperty('--cy', y); };
+    const turn = () => { dark = !dark; theme(true); };
     if (document.startViewTransition && !matchMedia('(prefers-reduced-motion:reduce)').matches) { root.classList.add('vt'); document.startViewTransition(turn).finished.finally(() => root.classList.remove('vt')); } else turn();
   };
   osDark.addEventListener('change', () => { if (!store.get('theme')) { dark = osDark.matches; theme(); } });
@@ -239,7 +196,7 @@ function history() {
 function howto() {
   const [pc, sp] = ['#hPc', '#hSp'].map((s) => parseInt($(s).dataset.v) || 0), tall = Math.max(pc, sp);
   const steps = ['Googleサイトの編集画面で「挿入」→「埋め込む」を開く', '「埋め込みコード」に貼り付けて「次へ」→「挿入」', tall ? `枠の下端を引いて、高さを ${tall}px 以上にする` : '枠の下端を引いて、中身が全部見える高さにする', '右上の「公開」を押す'];
-  openDialog({ title: '貼り付け方', auto: true, body: `<ol class="steps">${steps.map((s, i) => `<li style="--i:${i}"><span class="n">${i + 1}</span>${esc(s)}</li>`).join('')}</ol>${Math.abs(pc - sp) > 8 ? `<p class="hint">必要な高さは${sp > pc ? 'スマホ' : 'パソコン'}のほうが大きくなります。もう一方で余る分は「見た目」の「枠内での縦の位置」で整えられます。</p>` : ''}`, foot: '<button class="btn filled" data-close><md-ripple></md-ripple>閉じる</button>' });
+  openDialog({ title: '貼り付け方', auto: true, body: `<ol class="steps">${steps.map((s, i) => `<li style="--i:${i}"><span class="n">${i + 1}</span>${esc(s)}</li>`).join('')}</ol>${Math.abs(pc - sp) > 8 ? `<p class="hint">必要な高さは${sp > pc ? 'スマホ' : 'パソコン'}のほうが大きくなります。もう一方で余る分は、ツールバーの「配置」にある「枠内での縦の位置」で整えられます。</p>` : ''}`, foot: '<button class="btn filled" data-close><md-ripple></md-ripple>閉じる</button>' });
 }
 function showCode() {
   html = compose(id, cfg()).html;
@@ -257,9 +214,9 @@ function setView(v) {
 // ---- 起動 ----
 async function boot() {
   theme();
-  const icons = ['history', 'play_circle', 'check', 'colorize', 'search', 'close', 'info', 'add', 'delete', 'keyboard_arrow_up', 'keyboard_arrow_down', 'chevron_right', 'content_copy', 'code', 'height', 'restart_alt', 'dark_mode', 'light_mode', 'desktop_windows', 'tablet_mac', 'smartphone', 'widgets', 'tune', ...Object.values(modules).map((m) => m.icon)];
+  const icons = ['history', 'play_circle', 'check', 'colorize', 'search', 'close', 'info', 'add', 'delete', 'keyboard_arrow_up', 'keyboard_arrow_down', 'chevron_right', 'content_copy', 'code', 'height', 'restart_alt', 'dark_mode', 'light_mode', 'desktop_windows', 'tablet_mac', 'smartphone', 'widgets', 'edit', ...toolbarIcons, ...Object.values(modules).map((m) => m.icon)];
   const ready = loadIcons(icons);
-  buildList(); buildTabs();
+  buildList(); placeBar();
   // 書体が届かない環境でも、最大3秒で画面を出す
   const face = $('#face');
   const styled = new Promise((ok) => { if (face.media === 'all') ok(); else { face.addEventListener('load', ok); face.addEventListener('error', ok); } });
@@ -272,13 +229,15 @@ async function boot() {
   preview = createPreview({ frame: $('#frame'), view: $('#view'), dim: $('#dim'), onHeight });
   preview.setDevice(device);
   buildTop();
+  bar = createToolbar({ el: $('#tools'), fonts, works, change, snack, sample: sampleText, state: () => ({ c: cfg(), m: modules[id] }) });
   $('#copy').onclick = copy; $('#show').onclick = showCode; $('#history').onclick = history;
   $('#bottom').onclick = (e) => { const b = e.target.closest('[data-to]'); if (b) setView(b.dataset.to); };
   document.querySelectorAll('.bar>*,.dock>*').forEach((n) => n.style.setProperty('--i', [...n.parentNode.children].indexOf(n)));
-  addEventListener('resize', markList);
+  addEventListener('resize', () => { markList(); placeBar(); });
 
   // 色の変数を「色」として登録し、配色の切り替えを滑らかに補間する
-  const names = [...root.style].filter((n) => n.startsWith('--md-sys-color-'));
+  const sheet = [...document.styleSheets].find((s) => s.href?.includes('css/app.css'));
+  const names = [...[...sheet.cssRules].find((r) => r.selectorText === ':root').style].filter((n) => n.startsWith('--md-sys-color-'));
   for (const n of names) try { CSS.registerProperty({ name: n, syntax: '<color>', inherits: true, initialValue: '#000' }); } catch { /* 登録済み・未対応なら即時に切り替わる */ }
   select(id);
   requestAnimationFrame(() => {

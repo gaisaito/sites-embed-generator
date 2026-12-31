@@ -23,7 +23,7 @@ export default [
         css: [
           h.rule('a', {
             display: c.wide ? 'block' : 'inline-block', margin: '4px', padding: '0.7em 1.6em', border: `2px solid ${c.accent}`, borderRadius: `${c.radius}px`,
-            background: c.accent, color: h.k.on, fontSize: `${c.size}px`, fontWeight: c.weight, textAlign: c.wide && 'center', textDecoration: 'none',
+            background: c.accent, color: h.k.on, fontSize: `${c.size}px`, fontWeight: c.weight, textAlign: c.wide && 'center', textDecoration: c.underline ? 'underline' : 'none',
           }),
           c.items.some((b) => b.style === 'line') && h.rule('.line', { background: 'none', color: c.accent }),
           h.rule('a:hover', { opacity: 0.8 }),

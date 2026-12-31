@@ -8,7 +8,7 @@ export default [
     fields: [
       { key: 'text', type: 'area', label: '見出し', rows: 2 },
       { key: 'sub', type: 'text', label: '添える一行' },
-      size(200, 20),
+      size(200),
       { key: 'fill', type: 'chips', tab: 'look', label: '塗り', options: [['solid', '単色'], ['grad', 'グラデーション'], ['line', '袋文字'], ['marker', 'マーカー']] },
       { key: 'accent2', type: 'color', tab: 'look', label: 'グラデーションの終わり', when: (c) => c.fill === 'grad' },
     ],
@@ -54,7 +54,7 @@ export default [
             ...(v ? { display: 'inline-block', writingMode: 'vertical-rl', height: `${c.height}px`, maxWidth: '100%', overflowX: 'auto', textAlign: 'left' } : c.cols > 1 && { columns: `${c.cols} 220px`, columnGap: '2em' }),
             fontSize: `${c.size}px`, fontWeight: c.weight !== 400 && c.weight,
           }),
-          h.rule('p', { margin: c.indent ? 0 : v ? '0 0 0 1em' : '0 0 1em', textIndent: c.indent && '1em' }),
+          h.rule('p', { margin: c.indent ? 0 : v ? '0 0 0 1em' : '0 0 1em', textIndent: c.indent && '1em', textDecoration: v && c.underline && 'underline' }),
           /\]\(/.test(c.text) && h.rule('a', { color: c.accent }),
         ],
         weights: [c.weight, ...(/\*\*/.test(c.text) ? [700] : [])],

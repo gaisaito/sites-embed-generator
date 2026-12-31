@@ -3,7 +3,7 @@
 import { modules } from './modules/index.js';
 
 export const COMMON = {
-  font: 'Zen Kaku Gothic New', weight: 700, wdth: 100, ROND: 0, slnt: 0,
+  font: 'Zen Kaku Gothic New', weight: 700, italic: false, underline: false, wdth: 100, ROND: 0, slnt: 0,
   tracking: 0, leading: 1.7,
   color: '#222222', accent: '#1f6f50', bg: '',
   align: 'left', valign: 'start', pad: 16, radius: 8, enter: 'none',
@@ -65,7 +65,7 @@ let fontTable = new Map();
 export const setFonts = (rows) => { fontTable = new Map(rows.map((r) => [r[0], r])); };
 export const fontInfo = (name) => {
   const r = fontTable.get(name);
-  return r ? { name: r[0], kind: r[1], weights: r[2], jp: !!r[3], axes: r[4] ?? {} } : null;
+  return r ? { name: r[0], kind: r[1], weights: r[2], jp: !!r[3], axes: r[4] || {}, ital: !!r[5] } : null;
 };
 export const nearestWeight = (name, w) => (fontInfo(name)?.weights ?? [400]).reduce((a, b) => (Math.abs(b - w) < Math.abs(a - w) ? b : a));
 const GENERIC = { s: 'sans-serif', r: 'serif', d: 'sans-serif', h: 'cursive', m: 'monospace' };
@@ -79,6 +79,8 @@ function familyParam(name, weights, cfg) {
   const ws = [...new Set(weights.map((w) => nearestWeight(name, w)))].sort((a, b) => a - b);
   const extra = Object.entries(f.axes)
     .map(([tag, [min, max, def]]) => [tag, Math.min(max, Math.max(min, cfg[tag] ?? def)), def]).filter(([, v, def]) => v !== def);
+  // 斜体用の字形を持つ書体は、それを読み込む（ない書体はブラウザが傾けて表示する）
+  if (cfg.italic && f.ital) extra.push(['ital', 1]);
   if (!extra.length && ws.length === 1 && ws[0] === 400) return fam;
   const upper = (s) => /^[A-Z]/.test(s);
   const tags = [...extra.map((e) => e[0]), 'wght'].sort((a, b) => upper(a) - upper(b) || (a < b ? -1 : 1));
@@ -120,6 +122,7 @@ export function compose(id, cfg) {
       background: c.bg, color: !out.noFont && c.color,
       fontFamily: !out.noFont && `"${c.font}", ${GENERIC[f?.kind] ?? 'sans-serif'}`,
       fontStretch: f?.axes.wdth && c.wdth !== 100 && `${c.wdth}%`,
+      fontStyle: !out.noFont && c.italic && 'italic', textDecoration: !out.noFont && c.underline && 'underline',
       lineHeight: !out.noFont && c.leading, letterSpacing: !out.noFont && c.tracking && `${c.tracking}em`,
       overflowWrap: !out.noFont && 'anywhere',
       textAlign: c.align !== 'left' && c.align,

@@ -11,7 +11,8 @@ try {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] });
   const p = await ctx.newPage(); p.setDefaultTimeout(6000);
   p.on('pageerror', (e) => ng.push('エラー ' + e.message));
-  p.on('console', (m) => m.type() === 'error' && ng.push('コンソール ' + m.text()));
+  // 書体見本の軽量版は、まれに配信側のエラーで失敗する。通常版に取り直す処理があるので除く
+  p.on('console', (m) => m.type() === 'error' && !(m.location().url + m.text()).includes('fonts.gstatic.com/l/font') && ng.push('コンソール ' + m.text()));
   const ready = async () => { await p.waitForSelector('body.ready'); await p.waitForSelector('#boot', { state: 'detached' }); };
   const code = async () => { await p.click('#copy'); await p.waitForTimeout(150); return (await p.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n'); };
   await p.goto(base); await ready();
@@ -44,15 +45,26 @@ try {
   await p.click('#snack button'); await p.waitForTimeout(500);
   ok('削除の取り消し', (await order()).length === first.length);
 
-  // キーボード
-  await p.focus('#tabs [data-t=main]'); await p.keyboard.press('ArrowRight');
-  ok('矢印キーでタブ移動', await p.evaluate(() => document.activeElement.dataset.t === 'type'));
-  await p.keyboard.press('Tab');
-  ok('フォーカスの枠が見える', await p.evaluate(() => { const s = getComputedStyle(document.activeElement); return s.outlineStyle !== 'none' || s.boxShadow !== 'none'; }));
-  // 書体：検索して選ぶ
-  await p.click('.pick'); await p.waitForTimeout(400); await p.keyboard.type('Yusei');
+  // ツールバー
+  const tb = (k) => p.locator(`#tools [data-k=${k}]`), css = async (t) => (await code()).includes(t);
+  await p.click('[data-id=heading]'); await p.waitForTimeout(400);
+  await tb('bold').focus(); await p.keyboard.press('ArrowRight');
+  ok('矢印キーで移動', await p.evaluate(() => document.activeElement.dataset.k === 'italic'));
+  ok('フォーカスの枠が見える', await p.evaluate(() => getComputedStyle(document.activeElement).outlineStyle !== 'none'));
+  await p.keyboard.press('Enter'); ok('斜体', await css('font-style: italic')); await tb('underline').click(); ok('下線', await css('text-decoration: underline'));
+  ok('押した状態の表示', await tb('italic').getAttribute('aria-pressed') === 'true');
+  await tb('italic').click(); ok('斜体を戻す', !(await css('font-style: italic')));
+  await tb('bold').click(); ok('太字を外す', await css('font-weight: 400')); await tb('bold').click(); ok('太字', await css('font-weight: 700'));
+  await tb('style').click(); await p.locator('.pop button', { hasText: '小見出し' }).click(); ok('文字のスタイル', await css('font-size: 28px'));
+  await tb('size').click(); await p.locator('.pop button', { hasText: /^20$/ }).click(); ok('サイズの一覧', await css('font-size: 20px'));
+  await p.locator('#tools input').fill('26'); ok('サイズの入力', await css('font-size: 26px')); ok('スタイル名の更新', (await tb('style').innerText()).includes('カスタム'));
+  await p.locator('#tools input').fill('9999'); await p.keyboard.press('Tab'); ok('サイズの上限', await css('200px'));
+  await tb('align').click(); await p.locator('.pop button', { hasText: '右' }).click(); await p.keyboard.press('Escape'); ok('配置', await css('text-align: right'));
+  await tb('more').click(); ok('その他を開く', await p.locator('.pop:popover-open').count() === 1); await p.locator('.pop button', { hasText: '下から' }).click();
+  await tb('more').click(); await p.waitForTimeout(400); ok('もう一度押すと閉じる', await p.locator('.pop').count() === 0); ok('登場の動き', await css('translateY(24px)'));
+  await tb('font').click(); await p.waitForTimeout(400); await p.keyboard.type('Yusei');
   await p.waitForTimeout(700); await p.locator('dialog button', { hasText: 'Yusei Magic' }).first().click(); await p.waitForTimeout(400);
-  ok('書体の選択', (await code()).includes('"Yusei Magic"'));
+  ok('書体の選択', await css('"Yusei Magic"')); ok('太さが1種の書体では太字を押せない', await tb('bold').isDisabled());
   // コード画面は Esc で閉じる
   await p.click('#show'); await p.waitForTimeout(300); ok('コード画面', await p.locator('dialog[open]').count() === 1);
   await p.keyboard.press('Escape'); await p.waitForTimeout(600); ok('Escで閉じる', await p.locator('dialog[open]').count() === 0);
@@ -61,14 +73,16 @@ try {
   const a = await bg(); await p.click('#theme'); await p.waitForTimeout(1200); const b = await bg(); ok('明るさの切り替え', a !== b);
   await p.reload(); await ready(); await p.waitForTimeout(500); ok('明るさの保存', (await bg()) === b, `${b} → ${await bg()}`);
   // 色のコード入力
-  await p.click('[data-t=look]'); await p.waitForTimeout(300);
+  await tb('accent').click(); await p.waitForTimeout(300);
   await p.locator('.hex').first().fill('#ff0000'); await p.keyboard.press('Tab');
   ok('色コードの入力', (await code()).includes('#ff0000'));
   // 名前のないボタンや入力欄がないこと
-  for (const id of ['heading', 'cards', 'table', 'clock']) for (const t of ['main', 'type', 'look']) {
-    await p.click(`[data-id=${id}]`); await p.click(`[data-t=${t}]`); await p.waitForTimeout(150);
+  await p.keyboard.press('Escape');
+  for (const id of ['heading', 'cards', 'table', 'clock']) for (const t of ['color', 'align', 'more']) {
+    await p.click(`[data-id=${id}]`); await tb(t).click(); await p.waitForTimeout(200);
+    ok(`吹き出しが画面内 ${id}/${t}`, await p.evaluate(() => { const r = document.querySelector('.pop:popover-open').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }));
     const bad = await p.evaluate(() => [...document.querySelectorAll('button,input,textarea,select')].filter((e) => e.offsetParent && !(e.ariaLabel || e.title || e.textContent.trim() || e.labels?.length || e.getAttribute('aria-labelledby'))).map((e) => e.outerHTML.slice(0, 90)));
-    ok(`名前のない部品 ${id}/${t}`, !bad.length, bad[0]);
+    ok(`名前のない部品 ${id}/${t}`, !bad.length, bad[0]); await p.keyboard.press('Escape');
   }
   // すべての部品で、設定のボタンや入力欄がパネルの中に収まること（一覧は項目を開いた状態でも見る）
   await p.emulateMedia({ reducedMotion: 'reduce' });
@@ -77,7 +91,7 @@ try {
     for (const id of await p.evaluate(() => [...document.querySelectorAll('.mod')].map((b) => b.dataset.id))) {
       await p.evaluate((x) => document.querySelector(`[data-id=${x}]`).click(), id);
       await p.evaluate(() => document.querySelector('.item .tt')?.click()); await p.waitForTimeout(60);
-      const out = await p.evaluate(() => { const r = document.querySelector('.panel').getBoundingClientRect().right; return [...document.querySelectorAll('#fields button,#fields input,#fields md-outlined-text-field')].filter((e) => e.getBoundingClientRect().right > r).length; });
+      const out = await p.evaluate(() => { const r = document.querySelector('.panel').getBoundingClientRect().right; return [...document.querySelectorAll('#tools [data-k=more],#fields button,#fields input,#fields md-outlined-text-field')].filter((e) => e.getBoundingClientRect().right > r).length; });
       ok(`パネル内に収まる ${id} 幅${w}`, !out, `${out}個`);
     }
   }
@@ -87,7 +101,7 @@ try {
   await p.locator('.item .tt').nth(1).click(); await p.locator('.item.open md-outlined-text-field').nth(1).locator('textarea').fill('行\n'.repeat(12)); await p.waitForTimeout(1500);
   const h2 = await p.locator('#hPc').getAttribute('data-v'); ok('隠れたタブの高さ', parseInt(h2) > parseInt(h1) + 100, `${h1} → ${h2}`);
   // 効かない設定は出さない
-  await p.click('[data-id=divider]'); ok('区切り線に「文字」タブがない', await p.locator('[data-t=type]').isHidden());
+  await p.click('[data-id=divider]'); ok('区切り線では書体を押せない', await tb('font').isDisabled());
   // 履歴から呼び戻す
   await p.click('[data-id=heading]'); await p.fill('#fields textarea', '一つ目'); await code(); await p.fill('#fields textarea', '二つ目'); await code();
   await p.click('#history'); await p.locator('.hs .go', { hasText: '一つ目' }).click(); await p.waitForTimeout(700); ok('履歴', (await code()).includes('一つ目'));

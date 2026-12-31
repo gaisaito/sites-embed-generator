@@ -7,7 +7,7 @@ https://gaisaito.github.io/sites-embed-generator/
 ## 使い方
 
 1. 左の一覧から部品を選ぶ
-2. 右の「内容」「文字」「見た目」を変える
+2. 右の欄で内容を入力し、プレビュー上のツールバーで文字と見た目を変える
 3. 「コピー」を押す
 4. Googleサイトの編集画面で「挿入」→「埋め込む」→「埋め込みコード」に貼り付け、「次へ」→「挿入」
 5. 枠の高さを、画面に表示された「枠の高さ」以上に広げて「公開」
@@ -33,9 +33,8 @@ https://gaisaito.github.io/sites-embed-generator/
 | 技術 | 選んだ理由 |
 |---|---|
 | 素の HTML / CSS / JavaScript（ESモジュール） | フレームワークなしで足りる規模。公開したファイルがそのまま読めて直せる |
-| Material 3 Expressive | Googleが公開している現行のデザインシステム。画面の色・角丸・文字・動きの基準に使う |
+| Material 3 Expressive | Googleが公開している現行のデザインシステム。画面の部品・角丸・文字・動きの基準に使う。色は独自の配色（`css/app.css` の先頭） |
 | @material/web 2.5.0 | Google公式のWeb部品。入力欄・スライダー・スイッチを自作せずに済み、キーボード操作と読み上げにも対応。保守は縮小中（READMEに maintenance mode と記載）なので、版を固定して同梱 |
-| @material/material-color-utilities 0.4.0 | Google公式の配色計算。1つの種色から明暗両方の配色を作れる |
 | AndroidXのバネの値 → CSS `linear()` | Expressiveの動きの数値はAndroid版の公式コードに公開されている。CSSに変換すれば、アニメーション用ライブラリが要らない |
 | View Transitions API | 明暗の切り替えを、ブラウザの標準機能だけで画面全体の動きにできる |
 | Google Sans Flex / Google Sans Code / Noto Sans JP | 画面の書体。Googleが公開しており、Google Sans Flexは太さ・幅・丸みを連続して変えられる。日本語はNoto Sans JPで補う |
@@ -76,6 +75,7 @@ http://127.0.0.1:8765/ を開きます。`index.html`を直接開くと、ブラ
 index.html        画面の骨組みとスケルトン
 css/              tokens.css（公式トークン・自動生成）、app.css（画面）
 js/app.js         画面全体の動き
+js/toolbar.js     文字と見た目のツールバー
 js/embed.js       生成HTMLの組み立て
 js/modules/       部品の定義。追加するときはここに足す
 js/preview.js     プレビューと高さの測定
