@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sites 埋め込みジェネレータ</title>
+<meta name="description" content="Googleサイトに貼り付けるHTMLを作るジェネレータ">
+<meta name="theme-color" content="#e8f0e9">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/app.css">
+<script>
+// 前回の配色を最初の描画より前に当てて、ちらつきを防ぐ
+try{const t=JSON.parse(localStorage.getItem('sites-embed:theme'));const d=t?t.dark:matchMedia('(prefers-color-scheme:dark)').matches;if(t)document.documentElement.style.cssText=t.css;document.documentElement.dataset.dark=d?'1':''}catch{}
+</script>
+<!-- 書体のサーバーが遅くても起動を止めないよう、後から適用する -->
+<link rel="stylesheet" id="face" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wdth,wght,ROND@100..151,400..900,0..100&family=Google+Sans+Code:wght@400;500&family=Noto+Sans+JP:wght@400..800&display=swap">
+<link rel="modulepreload" href="js/vendor.js">
+<script type="module" src="js/app.js"></script>
+</head>
+<body data-view="edit">
+
+<!-- 全画面スケルトン：実際の画面と同じ骨組みを、読み込みが終わるまで表示する -->
+<div id="boot" role="status" aria-label="読み込み中">
+  <div class="sk-bar"><i class="sk r12" style="width:36px;height:36px"></i><i class="sk" style="width:210px;height:20px"></i><b></b><i class="sk pill" style="width:40px;height:40px"></i><i class="sk pill" style="width:40px;height:40px"></i></div>
+  <div class="sk-list" id="skList"></div>
+  <div class="sk-stage"><div class="sk-row"><i class="sk" style="width:130px;height:28px"></i><b></b><i class="sk pill hide-s" style="width:124px;height:40px"></i><i class="sk pill" style="width:124px;height:40px"></i></div>
+    <div class="sk-hero"><i class="sk" style="width:72%;height:64px"></i><i class="sk" style="width:48%;height:64px"></i><i class="sk" style="width:34%;height:22px"></i></div>
+    <div class="sk-tool"><i class="sk pill" style="width:min(400px,60%);height:64px"></i><i class="sk r20" style="width:150px;height:64px"></i></div></div>
+  <div class="sk-panel"><i class="sk pill" style="height:48px"></i><i class="sk r12" style="height:96px"></i><i class="sk r12" style="height:56px"></i><i class="sk" style="width:40%;height:16px"></i><i class="sk pill" style="height:40px"></i><i class="sk" style="width:32%;height:16px"></i><i class="sk pill" style="height:40px"></i><i class="sk r12" style="height:56px"></i></div>
+</div>
+
+<div id="app" inert>
+  <header class="bar">
+    <span class="logo" aria-hidden="true"><i></i></span>
+    <h1>Sites 埋め込みジェネレータ</h1>
+    <button class="ib" id="history" aria-label="コピーの履歴" title="コピーの履歴"><md-ripple></md-ripple><span class="ms">history</span></button>
+    <button class="ib" id="theme" aria-label="明るさを切り替える"><md-ripple></md-ripple><span class="ms">dark_mode</span></button>
+  </header>
+
+  <nav class="list" id="list" aria-label="モジュール"></nav>
+
+  <main class="stage">
+    <div class="top">
+      <h2 id="modName"></h2>
+      <button class="ib" id="reset" aria-label="このモジュールを初期値に戻す" title="初期値に戻す"><md-ripple></md-ripple><span class="ms">restart_alt</span></button>
+      <button class="ib" id="replay" aria-label="動きをもう一度再生" title="もう一度再生"><md-ripple></md-ripple><span class="ms">play_circle</span></button>
+      <div class="seg small" id="page" role="radiogroup" aria-label="サイトの背景色"></div>
+      <div class="seg small" id="device" role="radiogroup" aria-label="表示する幅"></div>
+    </div>
+    <div class="low" id="low" role="status" hidden><span>文字と背景の色が近い</span><button></button></div>
+    <div class="view" id="view" tabindex="0" role="region" aria-label="プレビュー">
+      <div class="frame" id="frame"><span class="dim" id="dim"></span></div>
+    </div>
+    <div class="dock">
+      <div class="tool">
+        <div class="need" id="need" title="Googleサイト側で確保する枠の高さ"><span class="ms">height</span><span>枠の高さ</span><b id="hPc">–</b><b id="hSp">–</b></div>
+        <button class="btn text" id="show"><md-ripple></md-ripple><span class="ms">code</span><span class="lbl">コード</span></button>
+      </div>
+      <button class="fab" id="copy"><md-ripple></md-ripple><span class="ms" id="copyIcon">content_copy</span><span id="copyText">コピー</span></button>
+    </div>
+  </main>
+
+  <aside class="panel" aria-label="設定">
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div class="fields" id="fields" role="tabpanel"></div>
+  </aside>
+
+  <nav class="bottom" id="bottom" aria-label="表示の切り替え">
+    <button data-to="list"><span class="ms">widgets</span>モジュール</button>
+    <button data-to="edit" aria-current="true"><span class="ms">tune</span>設定</button>
+  </nav>
+</div>
+
+<div id="snack" role="status" aria-live="polite"></div>
+</body>
+</html>
